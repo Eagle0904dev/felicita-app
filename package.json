@@ -1,0 +1,65 @@
+{
+  "name": "atelier-voyages-crm",
+  "private": true,
+  "version": "1.0.4",
+  "description": "CRM collaboratif pour organisateurs de voyages",
+  "author": "Atelier Voyages",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "pack:mac": "npm run build && electron-builder --mac"
+  },
+  "build": {
+    "appId": "com.felicita.travelplanner",
+    "productName": "Felicita Travel Planner",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*"
+    ],
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.business",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "identity": null
+    }
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
+    "oxlint": "^1.97.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.3"
+  }
+}
