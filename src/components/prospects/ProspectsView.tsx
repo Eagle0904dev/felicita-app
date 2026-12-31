@@ -224,7 +224,17 @@ export const ProspectsView: React.FC = () => {
                     </div>
                   </td>
                   <td className="px-4 py-3.5 text-xs text-[#756F68]">
-                    {formatPhoneCall(prospect.phoneCallAt)}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span>{formatPhoneCall(prospect.phoneCallAt)}</span>
+                      {prospect.discovery &&
+                        Object.values(prospect.discovery).some(
+                          (v) => typeof v === 'string' && v.trim().length > 0
+                        ) && (
+                          <span className="rounded-full bg-[#EEF7F2] px-2 py-0.5 text-[10px] font-medium text-[#1F6B4E]">
+                            Appel ✓
+                          </span>
+                        )}
+                    </div>
                   </td>
                 </tr>
               ))}

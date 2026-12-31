@@ -58,6 +58,18 @@ export type ProspectStatus =
   | 'Projet annulé'
   | 'Refusé';
 
+export interface DiscoveryCall {
+  dates?: string;
+  duration?: string;
+  travelers?: string;
+  airport?: string;
+  wishes?: string;
+  avoid?: string;
+  pace?: string;
+  accommodations?: string;
+  extra?: string;
+}
+
 export interface Prospect {
   id: string;
   name: string;
@@ -69,6 +81,7 @@ export interface Prospect {
   phone: string;
   phoneCallAt: string;
   adNotes: string;
+  discovery?: DiscoveryCall;
   createdAt: string;
 }
 

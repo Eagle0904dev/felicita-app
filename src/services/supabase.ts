@@ -96,6 +96,7 @@ interface ProspectRow {
   phone: string;
   phone_call_at: string;
   ad_notes: string;
+  discovery: Prospect['discovery'] | null;
   created_at: string;
 }
 
@@ -278,6 +279,7 @@ function mapProspectFromRow(r: ProspectRow): Prospect {
     phone: r.phone || '',
     phoneCallAt: r.phone_call_at || '',
     adNotes: r.ad_notes || '',
+    discovery: r.discovery ?? undefined,
     createdAt: r.created_at,
   };
 }
@@ -294,6 +296,7 @@ function mapProspectToRow(p: Prospect): ProspectRow {
     phone: p.phone,
     phone_call_at: p.phoneCallAt,
     ad_notes: p.adNotes,
+    discovery: p.discovery ?? {},
     created_at: p.createdAt,
   };
 }

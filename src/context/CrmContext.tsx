@@ -436,10 +436,19 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({
   const convertProspectToClient = (prospectId: string): Client | null => {
     const prospect = dataRef.current.prospects.find((p) => p.id === prospectId);
     if (!prospect) return null;
+    const d = prospect.discovery;
     const notesParts = [
-      prospect.destination ? `Destination souhaitée : ${prospect.destination}` : '',
+      prospect.destination ? `Destination : ${prospect.destination}` : '',
       prospect.period ? `Période : ${prospect.period}` : '',
-      prospect.adNotes ? `Notes : ${prospect.adNotes}` : '',
+      d?.dates ? `Dates : ${d.dates}` : '',
+      d?.duration ? `Durée : ${d.duration}` : '',
+      d?.travelers ? `Voyageurs : ${d.travelers}` : '',
+      d?.airport ? `Aéroport : ${d.airport}` : '',
+      d?.wishes ? `Envies / Rêves : ${d.wishes}` : '',
+      d?.avoid ? `À éviter : ${d.avoid}` : '',
+      d?.pace ? `Rythme : ${d.pace}` : '',
+      d?.accommodations ? `Logements : ${d.accommodations}` : '',
+      d?.extra ? `Infos supp : ${d.extra}` : '',
     ].filter(Boolean);
 
     const newClient = addClient({
@@ -447,7 +456,7 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({
       email: prospect.email,
       phone: prospect.phone,
       composition: 'Couple',
-      preferences: notesParts.join(' • '),
+      preferences: notesParts.join('\n'),
       driveUrl: '',
     });
     updateProspect(prospectId, { status: 'Payé' });

@@ -169,8 +169,11 @@ create table if not exists public.prospects (
   phone text not null default '',
   phone_call_at text not null default '',
   ad_notes text not null default '',
+  discovery jsonb not null default '{}'::jsonb,
   created_at text not null
 );
+
+alter table public.prospects add column if not exists discovery jsonb not null default '{}'::jsonb;
 
 alter table public.prospects disable row level security;
 
