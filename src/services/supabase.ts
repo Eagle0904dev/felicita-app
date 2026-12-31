@@ -627,18 +627,18 @@ export function subscribeToCrmRealtime(onRemoteChange: () => void): () => void {
 interface CollaboratorRow {
   id: CollaboratorId;
   display_name: string;
-  password: string;
+  email: string | null;
 }
 
 export const DEFAULT_COLLABORATORS: CollaboratorProfile[] = [
-  { id: 'A', displayName: 'Collaborateur A', password: 'atelierA' },
-  { id: 'B', displayName: 'Collaborateur B', password: 'atelierB' },
+  { id: 'A', displayName: 'Collaborateur A' },
+  { id: 'B', displayName: 'Collaborateur B' },
 ];
 
 export async function fetchCollaboratorsRemote(): Promise<CollaboratorProfile[]> {
   const { data, error } = await supabase
     .from('collaborators')
-    .select('*')
+    .select('id, display_name, email')
     .order('id', { ascending: true });
 
   if (error || !data || data.length === 0) {
@@ -648,7 +648,7 @@ export async function fetchCollaboratorsRemote(): Promise<CollaboratorProfile[]>
   return (data as CollaboratorRow[]).map((r) => ({
     id: r.id,
     displayName: r.display_name,
-    password: r.password,
+    email: r.email ?? undefined,
   }));
 }
 
@@ -659,9 +659,37 @@ export async function upsertCollaboratorRemote(
     {
       id: profile.id,
       display_name: profile.displayName,
-      password: profile.password,
+      email: profile.email ?? null,
     },
     { onConflict: 'id' }
   );
   if (error) throw error;
+}
+
+export async function signInRemote(
+  email: string,
+  password: string
+): Promise<{ ok: boolean; error?: string }> {
+  const { error } = await supabase.auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
+  if (error) {
+    return { ok: false, error: 'Email ou mot de passe incorrect.' };
+  }
+  return { ok: true };
+}
+
+export async function signOutRemote(): Promise<void> {
+  await supabase.auth.signOut();
+}
+
+export async function updatePasswordRemote(
+  newPassword: string
+): Promise<{ ok: boolean; error?: string }> {
+  const { error } = await supabase.auth.updateUser({ password: newPassword });
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+  return { ok: true };
 }

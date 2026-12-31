@@ -8,20 +8,30 @@ interface ProfileModalProps {
 }
 
 export const ProfileModal: React.FC<ProfileModalProps> = ({ open, onClose }) => {
-  const { activeProfile, updateCollaboratorProfile } = useCrm();
+  const { activeProfile, authEmail, updateCollaboratorProfile } = useCrm();
   const [displayName, setDisplayName] = useState(activeProfile.displayName);
   const [newPassword, setNewPassword] = useState('');
+  const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
 
   if (!open) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateCollaboratorProfile(
+    setError('');
+    if (newPassword && newPassword.trim().length < 6) {
+      setError('Le mot de passe doit contenir au moins 6 caractères.');
+      return;
+    }
+    const res = await updateCollaboratorProfile(
       activeProfile.id,
       displayName,
       newPassword || undefined
     );
+    if (!res.ok) {
+      setError(res.error || 'Impossible de mettre à jour le mot de passe.');
+      return;
+    }
     setNewPassword('');
     setSaved(true);
     setTimeout(() => {
@@ -39,9 +49,14 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ open, onClose }) => 
       />
       <div className="relative z-10 w-full max-w-sm rounded-2xl border border-[#EAE6E0] bg-white p-6 shadow-xl">
         <div className="flex items-center justify-between pb-4">
-          <h3 className="text-base font-semibold text-[#231F20]">
-            Mon compte (Associé {activeProfile.id})
-          </h3>
+          <div>
+            <h3 className="text-base font-semibold text-[#231F20]">
+              Mon compte (Associé {activeProfile.id})
+            </h3>
+            {authEmail && (
+              <p className="text-xs text-[#756F68]">{authEmail}</p>
+            )}
+          </div>
           <button
             type="button"
             onClick={onClose}
@@ -77,11 +92,19 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ open, onClose }) => 
               <input
                 type="password"
                 value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Laisser vide pour ne pas changer"
+                onChange={(e) => {
+                  setNewPassword(e.target.value);
+                  if (error) setError('');
+                }}
+                placeholder="Min. 6 caractères (laisser vide sinon)"
                 className="w-full rounded-xl border border-[#EAE6E0] py-2 pl-9 pr-3 text-sm text-[#231F20] outline-none focus:border-[#FA7966]"
               />
             </div>
+            {error && (
+              <p className="mt-1.5 text-xs font-medium text-rose-600">
+                {error}
+              </p>
+            )}
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-2">

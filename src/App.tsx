@@ -14,7 +14,19 @@ import { ProspectsView } from './components/prospects/ProspectsView';
 import { CrmProvider, useCrm } from './context/CrmContext';
 
 const CrmShell: React.FC = () => {
-  const { activeTab, isAuthenticated } = useCrm();
+  const { activeTab, isAuthenticated, authLoading } = useCrm();
+
+  if (authLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF8F5]">
+        <img
+          src="./logo-felicita.png"
+          alt="Felicità Travel Planner"
+          className="h-20 w-auto animate-pulse object-contain"
+        />
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return <LoginPortal />;

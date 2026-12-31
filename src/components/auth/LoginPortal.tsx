@@ -1,22 +1,25 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, Lock } from 'lucide-react';
+import { Eye, EyeOff, Loader2, Lock, Mail, ShieldCheck } from 'lucide-react';
 import { useCrm } from '../../context/CrmContext';
-import type { CollaboratorId } from '../../types/crm';
 import { UpdatePill } from '../ui/UpdatePill';
 
 export const LoginPortal: React.FC = () => {
-  const { collaborators, login, syncStatus, syncError, retrySync } = useCrm();
-  const [selectedId, setSelectedId] = useState<CollaboratorId>('A');
+  const { login } = useCrm();
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!email.trim() || !password || submitting) return;
     setError('');
-    const ok = login(selectedId, password);
-    if (!ok) {
-      setError('Mot de passe incorrect. Veuillez réessayer.');
+    setSubmitting(true);
+    const res = await login(email, password);
+    setSubmitting(false);
+    if (!res.ok) {
+      setError(res.error || 'Email ou mot de passe incorrect.');
     }
   };
 
@@ -31,57 +34,34 @@ export const LoginPortal: React.FC = () => {
             className="h-24 w-auto object-contain"
           />
           <p className="mt-2 text-sm text-[#756F68]">
-            Portail de connexion des associés
+            Espace sécurisé des associés
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-7 space-y-5">
-          {/* Associate Selector */}
+        <form onSubmit={handleSubmit} className="mt-7 space-y-4">
+          {/* Email */}
           <div>
-            <label className="mb-2 block text-xs font-medium text-[#231F20]">
-              Choisissez votre compte
+            <label
+              htmlFor="login-email"
+              className="mb-1.5 block text-xs font-medium text-[#231F20]"
+            >
+              Adresse email
             </label>
-            <div className="grid grid-cols-2 gap-3">
-              {collaborators.map((collab) => {
-                const isSelected = selectedId === collab.id;
-                const isA = collab.id === 'A';
-                return (
-                  <button
-                    key={collab.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedId(collab.id);
-                      setError('');
-                    }}
-                    className={`flex flex-col items-start rounded-xl border p-3.5 text-left transition-all ${
-                      isSelected
-                        ? isA
-                          ? 'border-[#1D4ED8] bg-[#EBF5FF]/70 ring-1 ring-[#1D4ED8]/20'
-                          : 'border-[#047857] bg-[#ECFDF5]/70 ring-1 ring-[#047857]/20'
-                        : 'border-[#EAE6E0] bg-white hover:bg-[#FAF8F5]/60'
-                    }`}
-                  >
-                    <span
-                      className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium"
-                      style={{
-                        backgroundColor: isA ? '#EBF5FF' : '#ECFDF5',
-                        color: isA ? '#1D4ED8' : '#047857',
-                      }}
-                    >
-                      <span
-                        className="h-1.5 w-1.5 rounded-full"
-                        style={{
-                          backgroundColor: isA ? '#1D4ED8' : '#047857',
-                        }}
-                      />
-                      Associé {collab.id}
-                    </span>
-                    <span className="mt-2 truncate text-sm font-semibold text-[#231F20]">
-                      {collab.displayName}
-                    </span>
-                  </button>
-                );
-              })}
+            <div className="relative">
+              <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#756F68]" />
+              <input
+                id="login-email"
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (error) setError('');
+                }}
+                placeholder="associe@felicita.fr"
+                className="w-full rounded-xl border border-[#EAE6E0] bg-white py-2.5 pl-10 pr-3 text-sm text-[#231F20] outline-none transition-colors focus:border-[#FA7966]"
+              />
             </div>
           </div>
 
@@ -99,6 +79,7 @@ export const LoginPortal: React.FC = () => {
                 id="login-password"
                 type={showPassword ? 'text' : 'password'}
                 required
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
@@ -121,44 +102,28 @@ export const LoginPortal: React.FC = () => {
               </button>
             </div>
             {error && (
-              <p className="mt-1.5 text-xs font-medium text-rose-600">{error}</p>
+              <p className="mt-1.5 text-xs font-medium text-rose-600">
+                {error}
+              </p>
             )}
           </div>
 
           <button
             type="submit"
-            className="w-full rounded-xl bg-[#FA7966] py-2.5 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[#E86552]"
+            disabled={submitting}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#FA7966] py-2.5 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[#E86552] disabled:opacity-70"
           >
-            Se connecter
+            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+            <span>{submitting ? 'Connexion...' : 'Se connecter'}</span>
           </button>
         </form>
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[#EAE6E0] pt-4 text-[11px] text-[#756F68]">
-          <span>Par défaut : atelierA / atelierB</span>
-          <div className="flex items-center gap-2">
-            <UpdatePill />
-            <button
-            type="button"
-            onClick={retrySync}
-            title={syncError || 'Cliquez pour rafraîchir la connexion'}
-            className="inline-flex items-center gap-1.5 hover:text-[#231F20]"
-          >
-            <span
-              className={`h-2 w-2 rounded-full ${
-                syncStatus === 'synced'
-                  ? 'bg-emerald-500'
-                  : syncStatus === 'syncing'
-                    ? 'animate-pulse bg-amber-400'
-                    : 'bg-rose-500'
-              }`}
-            />
-            {syncStatus === 'synced'
-              ? 'Base connectée'
-              : syncStatus === 'syncing'
-                ? 'Connexion...'
-                : 'Hors ligne (réessayer)'}
-          </button>
-          </div>
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#1F6B4E]" />
+            Accès chiffré (Supabase Auth)
+          </span>
+          <UpdatePill />
         </div>
       </div>
     </div>

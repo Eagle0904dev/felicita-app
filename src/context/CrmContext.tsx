@@ -19,7 +19,11 @@ import {
   deleteTripRemote,
   fetchAllCrmData,
   fetchCollaboratorsRemote,
+  signInRemote,
+  signOutRemote,
   subscribeToCrmRealtime,
+  supabase,
+  updatePasswordRemote,
   upsertAppointmentRemote,
   upsertClientRemote,
   upsertCollaboratorRemote,
@@ -52,29 +56,23 @@ import type {
 
 export type SyncStatus = 'syncing' | 'synced' | 'error';
 
-const SESSION_KEY = 'atelier_voyages_session_v1';
-
-function loadSavedSession(): CollaboratorId | null {
-  try {
-    const val = localStorage.getItem(SESSION_KEY);
-    return val === 'A' || val === 'B' ? val : null;
-  } catch {
-    return null;
-  }
-}
-
 interface CrmContextValue {
   isAuthenticated: boolean;
+  authLoading: boolean;
+  authEmail: string | null;
   activeUser: CollaboratorId;
   activeProfile: CollaboratorProfile;
   collaborators: CollaboratorProfile[];
-  login: (id: CollaboratorId, password: string) => boolean;
-  logout: () => void;
+  login: (
+    email: string,
+    password: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  logout: () => Promise<void>;
   updateCollaboratorProfile: (
     id: CollaboratorId,
     displayName: string,
     newPassword?: string
-  ) => void;
+  ) => Promise<{ ok: boolean; error?: string }>;
   setActiveUser: (user: CollaboratorId) => void;
   collaboratorFilter: CollaboratorFilter;
   setCollaboratorFilter: (filter: CollaboratorFilter) => void;
@@ -163,9 +161,9 @@ function uid(prefix: string): string {
 export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const [sessionUser, setSessionUser] = useState<CollaboratorId | null>(() =>
-    loadSavedSession()
-  );
+  const [authEmail, setAuthEmail] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [activeUser, setActiveUser] = useState<CollaboratorId>('A');
   const [collaborators, setCollaborators] = useState<CollaboratorProfile[]>(
     DEFAULT_COLLABORATORS
   );
@@ -176,39 +174,25 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('syncing');
   const [syncError, setSyncError] = useState<string | null>(null);
 
-  const activeUser: CollaboratorId = sessionUser ?? 'A';
+  const isAuthenticated = authEmail !== null;
   const activeProfile =
     collaborators.find((c) => c.id === activeUser) ?? DEFAULT_COLLABORATORS[0];
 
-  const setActiveUser = (user: CollaboratorId) => {
-    setSessionUser(user);
-    try {
-      localStorage.setItem(SESSION_KEY, user);
-    } catch {
-      // ignore
-    }
+  const login = async (
+    email: string,
+    password: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    return signInRemote(email, password);
   };
 
-  const login = (id: CollaboratorId, password: string): boolean => {
-    const profile =
-      collaborators.find((c) => c.id === id) ??
-      DEFAULT_COLLABORATORS.find((c) => c.id === id);
-    if (!profile || profile.password !== password) {
-      return false;
-    }
-    setActiveUser(id);
-    return true;
-  };
-
-  const logout = () => {
-    setSessionUser(null);
+  const logout = async () => {
+    await signOutRemote();
+    setAuthEmail(null);
     setSelectedTripId(null);
     setSelectedClientId(null);
-    try {
-      localStorage.removeItem(SESSION_KEY);
-    } catch {
-      // ignore
-    }
+    setSelectedSupplierId(null);
+    setSelectedProspectId(null);
+    setData(crmRepository.reset());
   };
 
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
@@ -228,7 +212,30 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({
     crmRepository.save(data);
   }, [data]);
 
+  // Listen to Supabase Auth session
+  useEffect(() => {
+    let mounted = true;
+    void supabase.auth.getSession().then(({ data: sessionData }) => {
+      if (!mounted) return;
+      setAuthEmail(sessionData.session?.user?.email ?? null);
+      setAuthLoading(false);
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        setAuthEmail(session?.user?.email ?? null);
+        setAuthLoading(false);
+      }
+    );
+
+    return () => {
+      mounted = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
+
   const refreshFromRemote = useCallback(async () => {
+    if (!authEmail) return;
     try {
       setSyncStatus('syncing');
       setSyncError(null);
@@ -238,6 +245,23 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({
       ]);
       setData(remoteData);
       setCollaborators(remoteCollabs);
+
+      // Match logged-in email to Collaborator A or B
+      const normalized = authEmail.toLowerCase();
+      const matched = remoteCollabs.find(
+        (c) => c.email?.toLowerCase() === normalized
+      );
+      if (matched) {
+        setActiveUser(matched.id);
+      } else {
+        // Auto-link first unlinked slot if not assigned yet
+        const unlinked = remoteCollabs.find((c) => !c.email);
+        if (unlinked) {
+          setActiveUser(unlinked.id);
+          void upsertCollaboratorRemote({ ...unlinked, email: authEmail });
+        }
+      }
+
       setSyncStatus('synced');
     } catch (err) {
       const msg =
@@ -250,19 +274,20 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({
       setSyncError(msg);
       setSyncStatus('error');
     }
-  }, []);
+  }, [authEmail]);
 
   // Auto-retry when offline/error
   useEffect(() => {
-    if (syncStatus !== 'error') return;
+    if (!authEmail || syncStatus !== 'error') return;
     const timer = setInterval(() => {
       void refreshFromRemote();
     }, 8000);
     return () => clearInterval(timer);
-  }, [syncStatus, refreshFromRemote]);
+  }, [authEmail, syncStatus, refreshFromRemote]);
 
-  // Initial fetch + Realtime subscription
+  // Initial fetch + Realtime subscription (only when authenticated)
   useEffect(() => {
+    if (!authEmail) return;
     void refreshFromRemote();
 
     let debounceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -277,7 +302,7 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({
       if (debounceTimer) clearTimeout(debounceTimer);
       unsubscribe();
     };
-  }, [refreshFromRemote]);
+  }, [authEmail, refreshFromRemote]);
 
   const syncRemote = useCallback((op: Promise<void>) => {
     setSyncStatus('syncing');
@@ -719,23 +744,25 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({
     syncRemote(upsertFinanceSettingsRemote(updated));
   };
 
-  const updateCollaboratorProfile = (
+  const updateCollaboratorProfile = async (
     id: CollaboratorId,
     displayName: string,
     newPassword?: string
-  ) => {
+  ): Promise<{ ok: boolean; error?: string }> => {
     const existing =
       collaborators.find((c) => c.id === id) ?? DEFAULT_COLLABORATORS[0];
     const updated: CollaboratorProfile = {
       ...existing,
       displayName: displayName.trim() || existing.displayName,
-      password:
-        newPassword && newPassword.trim()
-          ? newPassword.trim()
-          : existing.password,
+      email: existing.email ?? authEmail ?? undefined,
     };
     setCollaborators((prev) => prev.map((c) => (c.id === id ? updated : c)));
     syncRemote(upsertCollaboratorRemote(updated));
+
+    if (newPassword && newPassword.trim()) {
+      return updatePasswordRemote(newPassword.trim());
+    }
+    return { ok: true };
   };
 
   const resetDemoData = () => {
@@ -748,7 +775,9 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({
   return (
     <CrmContext.Provider
       value={{
-        isAuthenticated: sessionUser !== null,
+        isAuthenticated,
+        authLoading,
+        authEmail,
         activeUser,
         activeProfile,
         collaborators,

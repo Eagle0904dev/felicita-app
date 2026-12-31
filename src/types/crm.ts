@@ -3,7 +3,7 @@ export type CollaboratorId = 'A' | 'B';
 export interface CollaboratorProfile {
   id: CollaboratorId;
   displayName: string;
-  password: string;
+  email?: string;
 }
 
 export type Assignee = 'A' | 'B' | 'BOTH';

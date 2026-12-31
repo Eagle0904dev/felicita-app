@@ -78,14 +78,15 @@ begin
 exception when duplicate_object then null;
 end $$;
 
--- Table des comptes associés (portail de connexion)
+-- Table des comptes associés (profils liés à Supabase Auth)
 create table if not exists public.collaborators (
   id text primary key,
   display_name text not null,
-  password text not null
+  email text unique
 );
 
-alter table public.collaborators disable row level security;
+alter table public.collaborators add column if not exists email text;
+alter table public.collaborators drop column if exists password;
 
 do $$
 begin
@@ -93,11 +94,44 @@ begin
 exception when duplicate_object then null;
 end $$;
 
-insert into public.collaborators (id, display_name, password)
+insert into public.collaborators (id, display_name)
 values
-  ('A', 'Collaborateur A', 'atelierA'),
-  ('B', 'Collaborateur B', 'atelierB')
+  ('A', 'Collaborateur A'),
+  ('B', 'Collaborateur B')
 on conflict (id) do nothing;
+
+-- ============================================================================
+-- SÉCURITÉ : Row Level Security (RLS) activée sur toutes les tables
+-- Seuls les utilisateurs connectés via Supabase Auth (authenticated) ont accès.
+-- ============================================================================
+alter table public.clients enable row level security;
+alter table public.trips enable row level security;
+alter table public.tasks enable row level security;
+alter table public.appointments enable row level security;
+alter table public.suppliers enable row level security;
+alter table public.prospects enable row level security;
+alter table public.revenues enable row level security;
+alter table public.expenses enable row level security;
+alter table public.finance_settings enable row level security;
+alter table public.collaborators enable row level security;
+
+do $$
+declare
+  tbl text;
+begin
+  foreach tbl in array array[
+    'clients', 'trips', 'tasks', 'appointments',
+    'suppliers', 'prospects', 'revenues', 'expenses',
+    'finance_settings', 'collaborators'
+  ]
+  loop
+    execute format('drop policy if exists "Authenticated full access" on public.%I', tbl);
+    execute format(
+      'create policy "Authenticated full access" on public.%I for all to authenticated using (true) with check (true)',
+      tbl
+    );
+  end loop;
+end $$;
 
 -- Colonnes suivi des paiements sur les dossiers voyages
 alter table public.trips add column if not exists total_amount numeric;
